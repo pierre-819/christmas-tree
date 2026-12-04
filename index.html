@@ -155,13 +155,15 @@
     return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
   }
   function makeGlow(hex) {
-    const s = 64, c = document.createElement('canvas');
+    // 128 像素贴图，放大绘制时也不会糊；亮核更集中、光晕收得更快，粒子看起来更清楚
+    const s = 128, c = document.createElement('canvas');
     c.width = c.height = s;
     const g = c.getContext('2d');
     const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    grd.addColorStop(0, 'rgba(255,236,246,1)'); // 核心带一点粉，整体不发白
-    grd.addColorStop(0.12, rgba(hex, 1));
-    grd.addColorStop(0.35, rgba(hex, 0.35));
+    grd.addColorStop(0, 'rgba(255,240,248,1)'); // 核心带一点粉，整体不发白
+    grd.addColorStop(0.07, rgba(hex, 1));
+    grd.addColorStop(0.18, rgba(hex, 0.5));
+    grd.addColorStop(0.42, rgba(hex, 0.08));
     grd.addColorStop(1, rgba(hex, 0));
     g.fillStyle = grd;
     g.fillRect(0, 0, s, s);
@@ -762,13 +764,16 @@
     return true;
   }
 
+  // 画布始终按屏幕真实像素渲染（最高 2 倍），降档只减粒子数，不降分辨率，避免被拉伸发糊
+  let DPR = 1;
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, TIERS[tier].dpr);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
     VW = window.innerWidth;
     VH = window.innerHeight;
-    canvas.width = Math.round(VW * dpr);
-    canvas.height = Math.round(VH * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    canvas.width = Math.round(VW * DPR);
+    canvas.height = Math.round(VH * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.imageSmoothingQuality = 'high';
     cx = VW / 2;
     // 树稍微上移、略缩小，给树下的银河留出位置
     cy = VH * 0.5;
@@ -1042,8 +1047,9 @@
         // 浅色粒子叠加很容易发白，透明度压低一些
         // 粒子数接近翻倍，单颗透明度相应压低，避免叠加后发白
         ctx.globalAlpha = ff[i] < 1 ? 0.8 : (0.22 + 0.33 * lv) * depthShade(fz[i]);
-        const size = Math.max(0.9, 0.038 * s);
-        ctx.fillRect(fx[i] - size / 2, fy[i] - size / 2, size, size);
+        // 对齐到屏幕像素格，粒子边缘不会被抗锯齿抹成一团
+        const size = Math.max(1, Math.round(0.038 * s * DPR)) / DPR;
+        ctx.fillRect(Math.round((fx[i] - size / 2) * DPR) / DPR, Math.round((fy[i] - size / 2) * DPR) / DPR, size, size);
       }
 
       ctx.globalCompositeOperation = 'lighter';
