@@ -1518,7 +1518,7 @@
 
     return {
       available: !!AC,
-      duration: LOOP_BEATS * BEAT,
+      duration: function () { return LOOP_BEATS * BEAT; },
       isPlaying: function () { return playing && !!timer; },
       pos: pos,
       seek: seek,
