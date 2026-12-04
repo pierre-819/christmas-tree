@@ -50,12 +50,12 @@
     50% { box-shadow: 0 0 36px rgba(255, 110, 180, .75); }
   }
 
-  /* 树右侧的小唱片卡片 */
+  /* 树右侧的播放卡片：内嵌网易云官方播放器 */
   .player {
-    position: fixed; right: 4vw; top: 31vh;
-    width: min(148px, 24vw);
-    padding: 7px 7px 6px;
-    border-radius: 11px;
+    position: fixed; right: 4vw; top: 29vh;
+    width: min(232px, 46vw);
+    padding: 8px 8px 7px;
+    border-radius: 12px;
     background: rgba(12, 5, 18, .5);
     border: 1px solid rgba(255, 150, 205, .26);
     box-shadow: 0 0 18px rgba(255, 90, 170, .14);
@@ -63,27 +63,14 @@
     opacity: 0; pointer-events: none; transition: opacity 1.2s;
     font-family: inherit;
   }
-  .player.show { opacity: .92; pointer-events: auto; }
-  .player canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
-  .p1 { margin: 5px 1px 0; font-size: 7px; letter-spacing: .5px; color: rgba(255, 255, 255, .45); }
-  .p2 { margin: 1px 1px 5px; font-size: 10px; color: #fff; }
-  .prog { height: 2px; margin: 3px 1px 0; border-radius: 2px; background: rgba(255, 255, 255, .18); }
-  .bar { height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, #ff5ca8, #ffd6ea); }
-  .times { display: flex; justify-content: space-between; margin: 3px 1px 3px; font-size: 7px; color: rgba(255, 255, 255, .4); }
-  .ctrl { display: flex; align-items: center; justify-content: center; gap: 9px; }
-  .ctrl button {
-    border: 0; background: transparent; color: #fff; font-size: 10px;
-    cursor: pointer; padding: 1px 2px; font-family: inherit; opacity: .8;
-  }
-  .ctrl button:hover { opacity: 1; }
-  #playBtn { font-size: 14px; }
+  .player.show { opacity: .94; pointer-events: auto; }
+  .p1 { margin: 0 2px 6px; font-size: 9px; letter-spacing: 1px; color: rgba(255, 255, 255, .55); }
+  .np { position: relative; width: 100%; height: 0; overflow: hidden; border-radius: 8px; }
+  .np iframe { position: absolute; top: 0; left: 0; border: 0; display: block; }
 
   @media (max-width: 560px) {
-    .player { right: 2vw; top: 27vh; width: 30vw; max-width: 112px; padding: 5px 5px 4px; }
-    .p1, .p3, .times { font-size: 6px; }
-    .p2 { font-size: 8px; }
-    #playBtn { font-size: 12px; }
-    .ctrl { gap: 7px; }
+    .player { right: 2vw; top: 26vh; width: 44vw; max-width: 176px; padding: 6px 6px 5px; }
+    .p1 { font-size: 8px; letter-spacing: .5px; margin-bottom: 4px; }
   }
 
   .hint {
@@ -98,18 +85,13 @@
 <div class="title" id="title"><h1>Kyr Merry Christmas</h1></div>
 <button class="light-btn hide" id="lightBtn">点亮圣诞树</button>
 <div class="player" id="player">
-  <canvas id="cover" width="480" height="480"></canvas>
-  <div class="p1">KYR · CHRISTMAS</div>
-  <div class="p2">Jingle Bells</div>
-  <div class="prog"><div class="bar" id="bar"></div></div>
-  <div class="times"><span id="tCur">0:00</span><span id="tDur">-0:31</span></div>
-  <div class="ctrl">
-    <button id="rewBtn" title="后退 10 秒">◀◀</button>
-    <button id="playBtn" title="播放/暂停">▶</button>
-    <button id="fwdBtn" title="前进 10 秒">▶▶</button>
+  <div class="p1">NOW PLAYING</div>
+  <div class="np" id="npBox">
+    <iframe id="npFrame" frameborder="no" border="0" marginwidth="0" marginheight="0" width="330" height="86"
+      src="https://music.163.com/outchain/player?type=2&id=3457439132&auto=1&height=66"></iframe>
   </div>
 </div>
-<div class="hint">拖动旋转 · 滚轮或双指缩放 · 点亮后点击夜空放烟花</div>
+
 
 <script>
 (function () {
@@ -1365,6 +1347,8 @@
 
     let ac = null, master = null, noise = null, boomNoise = null, timer = null;
     let loopStart = 0, idx = 0, playing = false;
+    // 内嵌网易云播放器后，自己的合成旋律默认关掉，只保留烟花爆炸声
+    let melodyOn = true;
 
     function init() {
       ac = new AC();
@@ -1464,7 +1448,7 @@
         const ev = events[idx];
         const t = loopStart + ev.b * BEAT;
         if (t > horizon) break;
-        if (t >= ac.currentTime - 0.05) {
+        if (t >= ac.currentTime - 0.05 && melodyOn) {
           if (ev.kind === 'bell') bell(ev.f, t, ev.d);
           else if (ev.kind === 'bass') bass(ev.f, t, ev.d);
           else shake(t, ev.accent);
@@ -1516,6 +1500,7 @@
 
     return {
       available: !!AC,
+      setMelody: function (v) { melodyOn = !!v; },
       duration: function () { return LOOP_BEATS * BEAT; },
       isPlaying: function () { return playing && !!timer; },
       pos: pos,
@@ -1621,85 +1606,28 @@
     lightStart = lastT; // 与动画用同一个时钟
     lightBtn.classList.add('hide');
     Music.start(); // 浏览器要求声音必须由用户点击触发
+    Music.setMelody(false); // 歌曲交给网易云播放器，这里只留烟花音效
     setTimeout(function () {
       titleEl.classList.add('show');
       if (Music.available) playerEl.classList.add('show');
     }, LIGHT_DUR * 1000 + 400);
   });
 
-  // ---------- 唱片卡片：封面、进度、播放控制 ----------
+  // ---------- 播放卡片：把网易云官方播放器缩放到卡片宽度 ----------
   (function () {
-    const cover = document.getElementById('cover');
-    const g = cover.getContext('2d');
-    const bar = document.getElementById('bar');
-    const tCur = document.getElementById('tCur');
-    const tDur = document.getElementById('tDur');
-    const playBtn = document.getElementById('playBtn');
-
-    // 封面自己画：深色底 + 粉色小树，和页面同一个风格
-    function drawCover() {
-      const S = cover.width;
-      const bg = g.createLinearGradient(0, 0, 0, S);
-      bg.addColorStop(0, '#2a0f22');
-      bg.addColorStop(1, '#0b0410');
-      g.fillStyle = bg;
-      g.fillRect(0, 0, S, S);
-
-      const cx0 = S / 2, baseY = S * 0.74;
-      g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 900; i++) {
-        const t = Math.random();
-        const r = S * 0.3 * (1 - t) * Math.sqrt(Math.random());
-        const a = Math.random() * Math.PI * 2;
-        g.fillStyle = 'rgba(255,' + (150 + 80 * Math.random()) + ',210,0.55)';
-        g.fillRect(cx0 + Math.cos(a) * r, baseY - t * S * 0.5 + Math.sin(a) * r * 0.3, 2, 2);
-      }
-      g.globalCompositeOperation = 'source-over';
-      g.strokeStyle = 'rgba(255,140,200,0.85)';
-      g.lineWidth = 2;
-      g.beginPath();
-      for (let i = 0; i <= 120; i++) {
-        const t = i / 120;
-        const r = S * 0.3 * (1 - t);
-        const a = t * 5 * Math.PI * 2;
-        const x = cx0 + Math.cos(a) * r, y = baseY - t * S * 0.5;
-        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-      }
-      g.stroke();
-
-      g.fillStyle = '#ffd6ea';
-      g.textAlign = 'center';
-      g.font = '600 ' + Math.round(S * 0.085) + 'px Georgia, serif';
-      g.fillText('KYR', cx0, S * 0.17);
-      g.font = 'italic ' + Math.round(S * 0.055) + 'px Georgia, serif';
-      g.fillStyle = 'rgba(255,255,255,0.65)';
-      g.fillText('Christmas', cx0, S * 0.24);
+    const box = document.getElementById('npBox');
+    const frame = document.getElementById('npFrame');
+    function fit() {
+      const w = box.clientWidth;
+      if (!w) return;
+      const s2 = w / 330;
+      frame.style.transformOrigin = 'top left';
+      frame.style.transform = 'scale(' + s2 + ')';
+      box.style.paddingBottom = (86 * s2) + 'px';
     }
-    drawCover();
-
-    function fmt(s) {
-      s = Math.max(0, Math.floor(s));
-      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-    }
-
-    function refresh() {
-      if (!Music.available) return;
-      const len = Music.duration();
-      const p = Music.pos();
-      bar.style.width = (100 * p / len).toFixed(1) + '%';
-      tCur.textContent = fmt(p);
-      tDur.textContent = '-' + fmt(len - p);
-      playBtn.textContent = Music.isPlaying() ? '❚❚' : '▶';
-    }
-    setInterval(refresh, 250);
-
-    playBtn.addEventListener('click', function () {
-      if (Music.isPlaying()) Music.toggle();
-      else Music.start();   // 首次点击时才允许出声
-      refresh();
-    });
-    document.getElementById('rewBtn').addEventListener('click', function () { Music.seek(-10); refresh(); });
-    document.getElementById('fwdBtn').addEventListener('click', function () { Music.seek(10); refresh(); });
+    window.addEventListener('resize', fit);
+    fit();
+    setTimeout(fit, 300);
   })();
 
   // ---------- 主循环 ----------
