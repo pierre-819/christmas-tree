@@ -52,36 +52,39 @@
 
   /* 树右侧的小唱片卡片 */
   .player {
-    position: fixed; right: 5vw; top: 27vh;
-    width: min(212px, 40vw);
-    padding: 10px 10px 8px;
-    border-radius: 14px;
-    background: rgba(12, 5, 18, .58);
-    border: 1px solid rgba(255, 150, 205, .32);
-    box-shadow: 0 0 24px rgba(255, 90, 170, .18);
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    position: fixed; right: 4vw; top: 31vh;
+    width: min(148px, 24vw);
+    padding: 7px 7px 6px;
+    border-radius: 11px;
+    background: rgba(12, 5, 18, .5);
+    border: 1px solid rgba(255, 150, 205, .26);
+    box-shadow: 0 0 18px rgba(255, 90, 170, .14);
+    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
     opacity: 0; pointer-events: none; transition: opacity 1.2s;
     font-family: inherit;
   }
-  .player.show { opacity: 1; pointer-events: auto; }
-  .player canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
-  .p1 { margin: 8px 2px 0; font-size: 10px; letter-spacing: 1px; color: rgba(255, 255, 255, .5); }
-  .p2 { margin: 2px 2px 0; font-size: 13px; color: #fff; }
-  .p3 { margin: 1px 2px 6px; font-size: 11px; color: rgba(255, 210, 232, .8); }
-  .prog { height: 3px; margin: 4px 2px 0; border-radius: 2px; background: rgba(255, 255, 255, .18); }
+  .player.show { opacity: .92; pointer-events: auto; }
+  .player canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .p1 { margin: 5px 1px 0; font-size: 7px; letter-spacing: .5px; color: rgba(255, 255, 255, .45); }
+  .p2 { margin: 1px 1px 0; font-size: 10px; color: #fff; }
+  .p3 { margin: 1px 1px 4px; font-size: 8px; color: rgba(255, 210, 232, .7); }
+  .prog { height: 2px; margin: 3px 1px 0; border-radius: 2px; background: rgba(255, 255, 255, .18); }
   .bar { height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, #ff5ca8, #ffd6ea); }
-  .times { display: flex; justify-content: space-between; margin: 4px 2px 6px; font-size: 10px; color: rgba(255, 255, 255, .45); }
-  .ctrl { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .times { display: flex; justify-content: space-between; margin: 3px 1px 3px; font-size: 7px; color: rgba(255, 255, 255, .4); }
+  .ctrl { display: flex; align-items: center; justify-content: center; gap: 9px; }
   .ctrl button {
-    border: 0; background: transparent; color: #fff; font-size: 15px;
-    cursor: pointer; padding: 2px 4px; font-family: inherit; opacity: .85;
+    border: 0; background: transparent; color: #fff; font-size: 10px;
+    cursor: pointer; padding: 1px 2px; font-family: inherit; opacity: .8;
   }
   .ctrl button:hover { opacity: 1; }
-  #playBtn { font-size: 20px; }
+  #playBtn { font-size: 14px; }
 
   @media (max-width: 560px) {
-    .player { right: 3vw; top: 22vh; width: 40vw; max-width: 170px; padding: 7px 7px 5px; }
-    .p3, .times { font-size: 9px; }
+    .player { right: 2vw; top: 27vh; width: 30vw; max-width: 112px; padding: 5px 5px 4px; }
+    .p1, .p3, .times { font-size: 6px; }
+    .p2 { font-size: 8px; }
+    #playBtn { font-size: 12px; }
+    .ctrl { gap: 7px; }
   }
 
   .hint {
