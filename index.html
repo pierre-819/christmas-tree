@@ -1237,7 +1237,9 @@
   }
 
   function addSpark(x, y, vx, vy, life, sprite, size, grav, crackle) {
-    sparks.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, sprite: sprite, size: size, grav: grav, crackle: crackle });
+    const s = { x: x, y: y, vx: vx, vy: vy, life: life, max: life, sprite: sprite, size: size, grav: grav, crackle: crackle };
+    sparks.push(s);
+    return s;
   }
 
   function explode(x, y) {
@@ -1252,23 +1254,27 @@
     addSpark(x, y, 0, 0, 0.25, SPRITE.white, Math.min(VW, VH) * 0.25, 0, false);
 
     if (roll < 0.25) {
-      // 爱心
+      // 闪粉：散开后一路掉下细碎的十字闪光，像撒了一把亮片
+      // 速度从小到大都有，散成一整团，而不是一个圈
       for (let i = 0; i < n; i++) {
-        const t = (i / n) * TAU;
-        const hx = 16 * Math.pow(Math.sin(t), 3);
-        const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-        addSpark(x, y, base * hx / 17, -base * hy / 17, 1.8 + Math.random() * 0.4, c1, 24, 18, crackle);
+        const a = Math.random() * TAU;
+        const sp = base * (0.12 + 0.88 * Math.sqrt(Math.random()));
+        const s = addSpark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, 1.6 + Math.random() * 0.7, c1, 12, 40, false);
+        s.glitter = true;
+        s.shed = Math.random() * 0.05;
+        s.twinkle = 10 + Math.random() * 8;
+        s.phase = Math.random() * TAU;
       }
     } else if (roll < 0.45) {
-      // 圆环
-      const tilt = 0.35 + Math.random() * 0.65;
-      const rot = Math.random() * TAU;
+      // 柳枝：往上散开后慢慢下垂，拖出长长的闪烁尾巴
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * TAU;
-        const ex = Math.cos(a), ey = Math.sin(a) * tilt;
-        const vx = ex * Math.cos(rot) - ey * Math.sin(rot);
-        const vy = ex * Math.sin(rot) + ey * Math.cos(rot);
-        addSpark(x, y, vx * base, vy * base, 1.6 + Math.random() * 0.4, c1, 22, 30, crackle);
+        const a = Math.random() * TAU;
+        // 速度拉开，散成一整团再垂下，避免看起来像一个圈
+        const sp = base * (0.2 + 0.8 * Math.sqrt(Math.random()));
+        const s = addSpark(x, y, Math.cos(a) * sp, Math.sin(a) * sp - base * 0.15, 2.6 + Math.random() * 0.6, SPRITE.champagne, 12, 70, false);
+        s.willow = true;
+        s.drag = 0.955;
+        s.shed = Math.random() * 0.03;
       }
     } else {
       // 球形；一半概率内外两层不同颜色
@@ -1304,14 +1310,29 @@
       }
     }
     const drag = Math.pow(0.97, dt * 60);
+    const cap = FW_MAX_SPARKS[tier];
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
       s.life -= dt;
       if (s.life <= 0) { sparks.splice(i, 1); continue; }
-      s.vx *= drag;
-      s.vy = s.vy * drag + s.grav * dt;
+      const d = s.drag ? Math.pow(s.drag, dt * 60) : drag;
+      s.vx *= d;
+      s.vy = s.vy * d + s.grav * dt;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
+      // 闪粉和柳枝沿路留下会闪的小光点
+      if ((s.glitter || s.willow) && sparks.length < cap) {
+        s.shed -= dt;
+        if (s.shed <= 0) {
+          s.shed = s.glitter ? 0.045 + Math.random() * 0.04 : 0.03;
+          const t = addSpark(s.x, s.y, s.vx * 0.05, s.vy * 0.05 + 8,
+            s.glitter ? 0.5 + Math.random() * 0.5 : 0.7 + Math.random() * 0.4,
+            s.glitter ? SPRITE.cross : SPRITE.champagne,
+            s.glitter ? 10 + Math.random() * 8 : 7, 12, false);
+          t.twinkle = 14 + Math.random() * 10;
+          t.phase = Math.random() * TAU;
+        }
+      }
     }
   }
 
@@ -1330,6 +1351,8 @@
       const s = sparks[i];
       let a = s.life / s.max;
       if (s.crackle && a < 0.5 && Math.random() < 0.5) a *= 0.2;
+      // 拖尾光点快速明灭，看起来一闪一闪
+      if (s.twinkle) a *= 0.35 + 0.65 * Math.abs(Math.sin(s.life * s.twinkle + s.phase));
       ctx.globalAlpha = Math.min(1, a * 1.2);
       const size = s.size * (0.5 + 0.5 * a);
       ctx.drawImage(s.sprite, s.x - size / 2, s.y - size / 2, size, size);
