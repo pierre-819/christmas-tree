@@ -50,15 +50,39 @@
     50% { box-shadow: 0 0 36px rgba(255, 110, 180, .75); }
   }
 
-  .music-btn {
-    position: fixed; right: 18px; top: 18px;
-    padding: 8px 14px; font-size: 14px; color: #fff;
-    background: rgba(255, 255, 255, .08);
-    border: 1px solid rgba(255, 255, 255, .3); border-radius: 20px;
-    cursor: pointer; font-family: inherit;
-    opacity: 0; pointer-events: none; transition: opacity 1s;
+  /* 树右侧的小唱片卡片 */
+  .player {
+    position: fixed; right: 5vw; top: 27vh;
+    width: min(212px, 40vw);
+    padding: 10px 10px 8px;
+    border-radius: 14px;
+    background: rgba(12, 5, 18, .58);
+    border: 1px solid rgba(255, 150, 205, .32);
+    box-shadow: 0 0 24px rgba(255, 90, 170, .18);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; transition: opacity 1.2s;
+    font-family: inherit;
   }
-  .music-btn.show { opacity: 1; pointer-events: auto; }
+  .player.show { opacity: 1; pointer-events: auto; }
+  .player canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .p1 { margin: 8px 2px 0; font-size: 10px; letter-spacing: 1px; color: rgba(255, 255, 255, .5); }
+  .p2 { margin: 2px 2px 0; font-size: 13px; color: #fff; }
+  .p3 { margin: 1px 2px 6px; font-size: 11px; color: rgba(255, 210, 232, .8); }
+  .prog { height: 3px; margin: 4px 2px 0; border-radius: 2px; background: rgba(255, 255, 255, .18); }
+  .bar { height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, #ff5ca8, #ffd6ea); }
+  .times { display: flex; justify-content: space-between; margin: 4px 2px 6px; font-size: 10px; color: rgba(255, 255, 255, .45); }
+  .ctrl { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .ctrl button {
+    border: 0; background: transparent; color: #fff; font-size: 15px;
+    cursor: pointer; padding: 2px 4px; font-family: inherit; opacity: .85;
+  }
+  .ctrl button:hover { opacity: 1; }
+  #playBtn { font-size: 20px; }
+
+  @media (max-width: 560px) {
+    .player { right: 3vw; top: 22vh; width: 40vw; max-width: 170px; padding: 7px 7px 5px; }
+    .p3, .times { font-size: 9px; }
+  }
 
   .hint {
     position: fixed; left: 0; right: 0; bottom: 14px;
@@ -71,7 +95,19 @@
 <canvas id="scene"></canvas>
 <div class="title" id="title"><h1>Kyr Merry Christmas</h1></div>
 <button class="light-btn hide" id="lightBtn">点亮圣诞树</button>
-<button class="music-btn" id="musicBtn">音乐：开</button>
+<div class="player" id="player">
+  <canvas id="cover" width="480" height="480"></canvas>
+  <div class="p1">KYR · CHRISTMAS SELECTION</div>
+  <div class="p2">Jingle Bells</div>
+  <div class="p3">合成铃声 · 无版权</div>
+  <div class="prog"><div class="bar" id="bar"></div></div>
+  <div class="times"><span id="tCur">0:00</span><span id="tDur">-0:31</span></div>
+  <div class="ctrl">
+    <button id="rewBtn" title="后退 10 秒">◀◀</button>
+    <button id="playBtn" title="播放/暂停">▶</button>
+    <button id="fwdBtn" title="前进 10 秒">▶▶</button>
+  </div>
+</div>
 <div class="hint">拖动旋转 · 滚轮或双指缩放 · 点亮后点击夜空放烟花</div>
 
 <script>
@@ -81,7 +117,7 @@
   const canvas = document.getElementById('scene');
   const ctx = canvas.getContext('2d');
   const lightBtn = document.getElementById('lightBtn');
-  const musicBtn = document.getElementById('musicBtn');
+  const playerEl = document.getElementById('player');
   const titleEl = document.getElementById('title');
 
   // ---------- 性能分档：粒子数量和渲染分辨率随设备能力调整 ----------
@@ -1457,8 +1493,32 @@
       ac.resume().then(function () { if (playing && !timer) run(); });
     }
 
+    // 当前播放到的位置（秒），用于进度条
+    function pos() {
+      if (!ac || !playing || !timer) return 0;
+      const len = LOOP_BEATS * BEAT;
+      let p = (ac.currentTime - loopStart) % len;
+      if (p < 0) p += len;
+      return p;
+    }
+
+    // 在当前循环里前后跳转，用来做快进/快退
+    function seek(delta) {
+      if (!ac || !playing) return;
+      const len = LOOP_BEATS * BEAT;
+      const p = (pos() + delta + len) % len;
+      loopStart = ac.currentTime - p;
+      idx = 0;
+      while (idx < events.length && events[idx].b * BEAT < p) idx++;
+      if (idx >= events.length) { idx = 0; loopStart += len; }
+    }
+
     return {
       available: !!AC,
+      duration: LOOP_BEATS * BEAT,
+      isPlaying: function () { return playing && !!timer; },
+      pos: pos,
+      seek: seek,
       start: function () {
         if (!AC) return;
         if (!ac) init();
@@ -1562,12 +1622,84 @@
     Music.start(); // 浏览器要求声音必须由用户点击触发
     setTimeout(function () {
       titleEl.classList.add('show');
-      if (Music.available) musicBtn.classList.add('show');
+      if (Music.available) playerEl.classList.add('show');
     }, LIGHT_DUR * 1000 + 400);
   });
-  musicBtn.addEventListener('click', function () {
-    musicBtn.textContent = Music.toggle() ? '音乐：开' : '音乐：关';
-  });
+
+  // ---------- 唱片卡片：封面、进度、播放控制 ----------
+  (function () {
+    const cover = document.getElementById('cover');
+    const g = cover.getContext('2d');
+    const bar = document.getElementById('bar');
+    const tCur = document.getElementById('tCur');
+    const tDur = document.getElementById('tDur');
+    const playBtn = document.getElementById('playBtn');
+
+    // 封面自己画：深色底 + 粉色小树，和页面同一个风格
+    function drawCover() {
+      const S = cover.width;
+      const bg = g.createLinearGradient(0, 0, 0, S);
+      bg.addColorStop(0, '#2a0f22');
+      bg.addColorStop(1, '#0b0410');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, S, S);
+
+      const cx0 = S / 2, baseY = S * 0.74;
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 900; i++) {
+        const t = Math.random();
+        const r = S * 0.3 * (1 - t) * Math.sqrt(Math.random());
+        const a = Math.random() * Math.PI * 2;
+        g.fillStyle = 'rgba(255,' + (150 + 80 * Math.random()) + ',210,0.55)';
+        g.fillRect(cx0 + Math.cos(a) * r, baseY - t * S * 0.5 + Math.sin(a) * r * 0.3, 2, 2);
+      }
+      g.globalCompositeOperation = 'source-over';
+      g.strokeStyle = 'rgba(255,140,200,0.85)';
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const t = i / 120;
+        const r = S * 0.3 * (1 - t);
+        const a = t * 5 * Math.PI * 2;
+        const x = cx0 + Math.cos(a) * r, y = baseY - t * S * 0.5;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+
+      g.fillStyle = '#ffd6ea';
+      g.textAlign = 'center';
+      g.font = '600 ' + Math.round(S * 0.085) + 'px Georgia, serif';
+      g.fillText('KYR', cx0, S * 0.17);
+      g.font = 'italic ' + Math.round(S * 0.055) + 'px Georgia, serif';
+      g.fillStyle = 'rgba(255,255,255,0.65)';
+      g.fillText('Christmas', cx0, S * 0.24);
+    }
+    drawCover();
+
+    function fmt(s) {
+      s = Math.max(0, Math.floor(s));
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    function refresh() {
+      if (!Music.available) return;
+      const len = Music.duration();
+      const p = Music.pos();
+      bar.style.width = (100 * p / len).toFixed(1) + '%';
+      tCur.textContent = fmt(p);
+      tDur.textContent = '-' + fmt(len - p);
+      playBtn.textContent = Music.isPlaying() ? '❚❚' : '▶';
+    }
+    setInterval(refresh, 250);
+
+    playBtn.addEventListener('click', function () {
+      if (Music.isPlaying()) Music.toggle();
+      else Music.start();   // 首次点击时才允许出声
+      refresh();
+    });
+    document.getElementById('rewBtn').addEventListener('click', function () { Music.seek(-10); refresh(); });
+    document.getElementById('fwdBtn').addEventListener('click', function () { Music.seek(10); refresh(); });
+  })();
 
   // ---------- 主循环 ----------
   let lastT = performance.now() / 1000, fpsTime = 0, fpsFrames = 0;
